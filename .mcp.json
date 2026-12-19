@@ -1,0 +1,8 @@
+{
+    "mcpServers": {
+        "vibecalling": {
+            "command": "bun",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/src/main.ts"]
+        }
+    }
+}

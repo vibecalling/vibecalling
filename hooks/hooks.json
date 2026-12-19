@@ -1,0 +1,50 @@
+{
+    "hooks": {
+        "UserPromptSubmit": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bun \"${CLAUDE_PLUGIN_ROOT}/hooks/status.ts\"",
+                        "timeout": 2
+                    }
+                ]
+            }
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "*",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bun \"${CLAUDE_PLUGIN_ROOT}/hooks/status.ts\"",
+                        "timeout": 2
+                    }
+                ]
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "*",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bun \"${CLAUDE_PLUGIN_ROOT}/hooks/status.ts\"",
+                        "timeout": 2
+                    }
+                ]
+            }
+        ],
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bun \"${CLAUDE_PLUGIN_ROOT}/hooks/status.ts\"",
+                        "timeout": 2
+                    }
+                ]
+            }
+        ]
+    }
+}

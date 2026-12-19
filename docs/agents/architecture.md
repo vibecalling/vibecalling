@@ -1,0 +1,69 @@
+# Architecture
+
+Vibecalling is a Claude Code **channel**: an MCP server that pushes events into the running session (`notifications/claude/channel`) and that Claude answers through tools. It is not a separate agent: the owner talks to the same session that is working in the terminal. This repository is the plugin, a thin client. Vibecalling's gateway (hosted, not in this repository) does everything that talks to Discord and ElevenLabs.
+
+## Pieces
+
+```
+ the owner's machine: this plugin, no runtime dependencies
+ Claude Code (in tmux) ──stdio──> src/main.ts (Bun, every session, ~30 MB)
+    │                                 │ MCP over src/rpc.ts: tools, channel events, permission relay
+    │ hooks/status.ts (Bun)           │
+    └── unix socket (per claude pid) ─>│ src/link.ts + src/remote.ts, only during a call
+                                      │ wss://gw.vibecalling.app/link, Bearer token, src/protocol.ts
+                                      v
+ Vibecalling's gateway: the bot, the voice channels, speech to text and text to speech
+```
+
+- **`src/main.ts`** is the MCP server. Every Claude session starts one and most never call, so it stays small:
+    - It runs on Bun and speaks MCP through a hand-written stdio JSON-RPC (`src/rpc.ts`). The official SDK and zod would add ~40 MB, and Node's TypeScript stripping ~25 MB more.
+    - It declares `claude/channel` and `claude/channel/permission`, and the tools `join_call`, `leave_call`, `speak`, `reply` and `set_voice`.
+    - It negotiates only the MCP protocol versions SDK 1.x does. Claude Code does not register a server as a channel when it negotiates a newer revision (the ones SDK 2.x speaks).
+    - During a call it holds a link to the gateway (`src/link.ts` over `src/remote.ts`) and listens on its session's hook socket, forwarding what the hooks report over the link (labels only, see "Protocol").
+- **The plugin never talks to Discord or ElevenLabs** and has no runtime dependencies. It keeps one secret, the owner's token, in `~/.config/vibecalling/.env`. **Why:** the plugin is the part people install and read; the voice, the turn-taking and the metering run where Vibecalling pays for them.
+- **`join_call` refuses a session started without Vibecalling's channel.** It reads the claude process's command line (`src/session.ts`) and needs `--channels` or `--dangerously-load-development-channels` with `plugin:vibecalling@…`; the error tells Claude to have the owner restart with the flag. A command line it can't read is not refused. **Why:** without the flag Claude Code still starts the plugin's tools but drops its events without any warning, so Claude would talk in the call and never hear the owner.
+- **One voice channel per session.** The gateway creates it on `join_call`, named after the project folder or the name given to `/vibecalling:call`, and deletes it on `leave_call`, `/leave` in Discord, or the session closing.
+
+## Settings
+
+`~/.config/vibecalling/.env` (`src/config.ts`), written by the install command from the web app:
+
+- `VIBECALLING_GATEWAY_URL` and `VIBECALLING_TOKEN` (`loadRemote`). Without them `join_call` says Vibecalling is not set up here and to run the install command.
+- `VIBECALLING_OWNER_NAME` and `VIBECALLING_LANGUAGE` (English by default) shape Claude's instructions (`src/mcp.ts`). The instructions are written when the MCP server starts, before any link, so they come from the `.env`, not from the gateway. A name or language changed later in Vibecalling's settings reaches them only after running the install command again.
+
+## Protocol
+
+The plugin and the gateway share one file, `src/protocol.ts`: the messages both ways, the close codes, the limits and `PROTOCOL_VERSION`. It has no imports, so the gateway depends on it alone, pinned to a release tag of this repository. Details: [protocol.md](protocol.md).
+
+- **Versioned.** The plugin sends `X-Vibecalling-Client: plugin/<version>; protocol=<n>`. The gateway refuses a protocol it no longer takes with `4004`, which the plugin turns into the update command. **Why:** installed copies update when Claude Code gets to them; the gateway must recognise an old one instead of misreading it.
+- **Ready handshake.** A WebSocket can only be refused with a close code once it is open, so the link counts as up only when the gateway sends `ready` after accepting the token. A close before it is the refusal, with the web app's address as the reason so the plugin can say where to fix it; no ready within 15 s is "can't reach Vibecalling".
+- **Labels, never input.** Hooks see each tool's whole input (the contents of files written, whole commands). The plugin sends only a short `detail` (a file's name, a command's description or the command cut to 80 characters, a search pattern; `toolDetail` in `src/hooks.ts`), and decides itself which permission prompt a finished call answered (`answersPrompt`), sending the prompt's id as `answers`. A permission prompt goes with its `input_preview` (cut to 2 000 characters): that is what the owner approves. **Why:** the code stays on the owner's machine.
+- **Audio tags.** The instructions tell Claude it may use audio tags (`[laughs]`, `[sighs]`…), which the gateway's voice performs. `ready` says whether it does (`audioTags`); if a gateway ever says no, `join_call`'s result tells Claude not to write them.
+
+## Taking a call back after a drop
+
+A dropped link is not the end of the call. **Why:** a network blip or a deploy of the gateway would otherwise end every call.
+
+- **A dead link is noticed within about 20 s** (`HEARTBEAT`): the plugin pings every 5 s and drops a link it has heard nothing from for 20 s, reporting it as a drop (`1006`). Without it, a network cut (Wi-Fi gone, a laptop asleep) closed nothing, and Claude's requests waited forever.
+- The plugin keeps a random session id for its whole life and sends it with every `join` and in the `X-Vibecalling-Session` header. When its link closes with a code that may be taken back (`RESUMABLE_CLOSE`), it reconnects on its own after each of `RESUME.backoffSeconds`, and joins again with the same id and `resume: {channelId}`. Tools asked meanwhile are told to try again in a few seconds. Claude hears once: that the connection dropped and is back, or that the call is lost. A close on purpose (`1000`), a refusal (`4xxx`) or a broken frame ends the call at once.
+- The gateway holds the call of a dropped link for `RESUME.graceSeconds`: its channel stays, and what the owner says meanwhile waits for the session to come back.
+
+## Rules that make behaviour predictable
+
+- **Claude is told who it talks to and to keep the terminal silent.** The instructions use `VIBECALLING_OWNER_NAME` and say that during a call its only output is `speak`, `reply` or nothing. **Why:** without it, Claude commented every event in the terminal.
+- **Every state change from outside that changes what Claude can do reaches Claude** as an `origin="state"` event (the gateway sends most of them: mute, deafen, the owner joining or leaving; the plugin adds the link coming back or being lost). Changes Claude makes itself, through `set_voice` or `join_call`, are reported in the tool result instead. **Why:** Claude must never guess whether it may speak or will be heard.
+- **No multiple-choice prompts:** the instructions tell Claude to ask in words during a call, since the owner can't see the terminal.
+
+## Hooks
+
+`hooks/status.ts` runs on `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop`. It finds its session's MCP server through a unix socket named after the session's claude pid (`socketPath` in `src/session.ts`), so it is a no-op for sessions that aren't in a call. The server turns the event into a label (see "Protocol") and forwards it; the gateway shows it as the chat's live status and uses it to know when Claude is busy.
+
+## Interrupting
+
+A channel event never interrupts a busy turn: events queue until it ends. `/stop` in Discord is the only way to interrupt. The gateway never runs anything on the owner's machine: it sends the session `{type:"interrupt", id}`, the plugin presses Esc in its own `$TMUX_PANE` (or the pane its hooks reported; `src/interrupt.ts`) and answers `{type:"interrupted", id, ok, reason?}`. That is why `claude` should run inside tmux.
+
+## Windows
+
+The plugin works there too. The per-session hook socket is a named pipe (`\\.\pipe\vibecalling-<pid>`), the process parent and command line come from PowerShell (`Get-CimInstance Win32_Process`) instead of `ps`, and `/stop` only stops speaking, because there is no tmux.
+
+The hook must not walk the process tree on every tool call there (a PowerShell spawn each). A session in a call writes an empty `<state>/s/<pid>.pipe` marker; the hook exits at once when there is none, and otherwise finds its session with one PowerShell call that lists all processes and walks the tree in memory.

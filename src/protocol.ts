@@ -1,0 +1,162 @@
+// The contract between the plugin and the hub that serves its calls: the messages both ways, the
+// close codes and the protocol version. Only types and constants, and no imports, so the server
+// can depend on this file alone.
+
+/** The version of this contract. A change that an older peer can't read raises it. */
+export const PROTOCOL_VERSION = 1;
+
+/** A permission prompt as Claude Code relays it to a channel. */
+export type PermissionRequest = {
+    request_id: string;
+    tool_name: string;
+    description: string;
+    input_preview: string;
+};
+
+/**
+ * What a session is doing, from Claude Code's hooks. Only labels: never the tool's input. `detail`
+ * is a short, human label the plugin picks (a file's name, a command or its description cut short,
+ * a search pattern), and `answers` names the permission prompt this finished call answered in the
+ * terminal, so the prompt's buttons can go.
+ */
+export type HookEvent = {
+    event: "UserPromptSubmit" | "PreToolUse" | "PostToolUse" | "Stop";
+    tool_name?: string;
+    detail?: string;
+    answers?: string;
+};
+
+/** How the session's /stop went. */
+export type InterruptResult =
+    | { ok: true }
+    /** windows: no tmux there; no-tmux: the session isn't in tmux; failed: tmux refused; no-answer: the session didn't reply. */
+    | { ok: false; reason: "windows" | "no-tmux" | "failed" | "no-answer" };
+
+export type Request =
+    /**
+     * `name`: what to call the session's voice channel (the project folder, or the owner's pick).
+     * `sessionId`: a random id the plugin keeps for its whole life, so a link that dropped can take
+     * its call back. `resume`: sent only when the plugin reconnects on its own after a drop, with
+     * the channel its call was in.
+     */
+    | {
+          method: "join";
+          name: string;
+          sessionId: string;
+          resume?: { channelId: string };
+      }
+    | { method: "leave" }
+    | { method: "speak"; text: string }
+    | { method: "reply"; text: string; replyTo?: string }
+    | { method: "setVoice"; voice: { muted?: boolean; deafened?: boolean } };
+
+export type ToHub =
+    | ({ type: "request"; id: number } & Request)
+    /** `detail`: the same short label as a hook's, for the prompt's heading. */
+    | { type: "permission_request"; request: PermissionRequest; detail?: string }
+    | { type: "hook"; event: HookEvent }
+    /** The session's answer to an "interrupt". */
+    | ({ type: "interrupted"; id: number } & InterruptResult);
+
+export type FromHub =
+    /** `channelId`: a join's answer only, the voice channel the call is in (for `resume`). */
+    | {
+          type: "response";
+          id: number;
+          result?: string;
+          error?: string;
+          expected?: boolean;
+          channelId?: string;
+      }
+    | { type: "notify"; content: string; meta: Record<string, string> }
+    | { type: "permission"; request_id: string; behavior: "allow" | "deny" }
+    /** The call ended from Discord (the owner's /leave, the channel deleted). */
+    | { type: "ended" }
+    /**
+     * Sent once the token is accepted; the link is up from then. `protocol` is the version the
+     * gateway speaks, `audioTags` whether its voice performs tags like [laughs].
+     */
+    | { type: "ready"; protocol: number; audioTags: boolean; ownerName?: string; language?: string }
+    /** The owner used /stop: press Esc in the session's own tmux pane and answer. */
+    | { type: "interrupt"; id: number };
+
+/** One end of the link, whatever carries it. */
+export interface LinkPeer<Out, In> {
+    send(m: Out): void;
+    close(): void;
+    onMessage(h: (m: In) => void): void;
+    /** `code`: the WebSocket close code (1000 when the plugin closed it on purpose). */
+    onClose(h: (code: number) => void): void;
+}
+
+/**
+ * How long, in seconds, the gateway keeps a call whose link dropped (not closed on purpose), for
+ * the plugin to take it back with the same `sessionId`; and the plugin's waits between tries.
+ */
+export const RESUME = { graceSeconds: 60, backoffSeconds: [1, 2, 4, 8, 15, 15, 15] } as const;
+
+/**
+ * Close codes after which a call may be taken back: the link dropped, or the gateway went away
+ * (restart, deploy). Any other code is final: 1000 is the plugin leaving on purpose, 4xxx a
+ * refusal, 1008/1009 a broken frame.
+ */
+export const RESUMABLE_CLOSE: readonly number[] = [1001, 1005, 1006, 1011, 1012, 1013, 1014];
+
+/** WebSocket close codes the gateway refuses or ends a link with; the reason is the app's address. */
+export const CLOSE = {
+    /** The token is not valid: the fix is in the app's /settings. */
+    TOKEN: 4001,
+    /** The plan is not active: /billing. */
+    PLAN: 4002,
+    /** Vibecalling is not in a Discord server of the owner's: /onboarding. */
+    SERVER: 4003,
+    /** The API can't say who the token belongs to. */
+    API_DOWN: 1011,
+    /** The gateway is restarting and takes no new links. */
+    RESTARTING: 1012,
+    /** The plugin speaks a protocol older than the gateway takes: it needs an update. */
+    CLIENT_TOO_OLD: 4004,
+    /** Too many sessions for this account, or too many frames on this link. */
+    TOO_MANY: 4005,
+    /** The gateway is shutting down (sent after "ended"). */
+    GOING_AWAY: 1001,
+    /** Too many frames the gateway could not read. */
+    POLICY: 1008,
+} as const;
+
+/**
+ * The header the plugin sends when it links: `plugin/<version>; protocol=<PROTOCOL_VERSION>`. The
+ * gateway refuses a protocol it no longer speaks with CLOSE.CLIENT_TOO_OLD.
+ */
+export const CLIENT_HEADER = "X-Vibecalling-Client";
+
+/**
+ * The header with the plugin's `sessionId` (the same as its joins'), sent on every link. A link
+ * that comes with the id of a link the gateway still holds replaces it: the old one is dead (the
+ * plugin linked again), so it neither counts toward the account's sessions nor stays open.
+ */
+export const SESSION_HEADER = "X-Vibecalling-Session";
+
+/**
+ * How a link that died without a close (a network cut, a machine asleep) is noticed, on both
+ * sides. The plugin pings every `pingSeconds`, and the gateway answers; each side closes a link it
+ * has heard nothing from (a frame, a ping or a pong) for `deadSeconds`, as a drop (1006). The
+ * gateway also pings a link that is quiet, so an older plugin that doesn't ping stays up. Well
+ * under RESUME.graceSeconds, so the grace starts soon after the cut and the plugin's tries fall
+ * within it.
+ */
+export const HEARTBEAT = { pingSeconds: 5, deadSeconds: 20 } as const;
+
+/** The most the gateway takes, in characters (bytes for a frame). Longer is refused. */
+export const LIMITS = {
+    /** One WebSocket frame, in bytes. */
+    frame: 64 * 1024,
+    /** A session's channel name; longer is cut. */
+    name: 96,
+    speak: 4_000,
+    reply: 8_000,
+    /** A permission prompt's input preview, and its description. */
+    preview: 2_000,
+    /** A hook's or a prompt's detail label. */
+    detail: 120,
+} as const;

@@ -1,0 +1,15 @@
+{
+    "name": "vibecalling",
+    "owner": {
+        "name": "Francesco Mengarelli"
+    },
+    "plugins": [
+        {
+            "name": "vibecalling",
+            "source": "./",
+            "description": "Talk to this Claude Code session over a Discord voice call.",
+            "homepage": "https://vibecalling.app",
+            "repository": "https://github.com/vibecalling/vibecalling"
+        }
+    ]
+}

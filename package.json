@@ -1,0 +1,27 @@
+{
+    "name": "@vibecalling/plugin",
+    "version": "0.8.0",
+    "description": "Vibecalling's Claude Code plugin: talk to a Claude Code session over a Discord voice call.",
+    "license": "MIT",
+    "private": true,
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/vibecalling/vibecalling.git"
+    },
+    "homepage": "https://vibecalling.app",
+    "packageManager": "bun@1.4.5",
+    "scripts": {
+        "start": "bun src/main.ts",
+        "check": "bun run lint && bun run typecheck && bun run test",
+        "lint": "biome check .",
+        "format": "biome check --write .",
+        "typecheck": "tsc",
+        "test": "bun test ./src ./hooks"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "2.6.11",
+        "@types/bun": "^1.4.5",
+        "typescript": "^5.9"
+    }
+}
