@@ -35,7 +35,7 @@ test("reads the optional owner name and language", () => {
         ownerName: "Fran",
         language: "en",
     });
-    expect(loadProfile({ VIBECALLING_LANGUAGE: "it" }, {})).toEqual({ language: "it" });
+    expect(loadProfile({ VIBECALLING_LANGUAGE: "de" }, {})).toEqual({ language: "de" });
 });
 
 test("without VIBECALLING_LANGUAGE the profile speaks English, Vibecalling's default", () => {
