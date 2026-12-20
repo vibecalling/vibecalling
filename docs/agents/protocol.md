@@ -68,6 +68,14 @@ Rates per link: 30 frames in a burst then 10 per second, 4 replies in a burst th
 - `{type:"ready", …}`: see the handshake.
 - `{type:"interrupt", id}`: the owner used `/stop`; the plugin presses Esc in its tmux pane and answers.
 
+## The owner's profile (`PROFILE_PATH`)
+
+Not part of the link: a plain HTTP request the plugin makes when its server starts, before any call.
+
+- `GET https://gw.vibecalling.app/profile` (the gateway's address with `https` for `wss`, and `PROFILE_PATH`), with `Authorization: Bearer <token>` and `X-Vibecalling-Client`.
+- A `200` answers a `Profile` as JSON: `{instructions?}`, the owner's preferences for how Claude talks to them, at most 500 characters (`LIMITS.instructions`). Fields may be added; the plugin ignores what it doesn't know.
+- Anything else (a refused token, `404` from a gateway without the route, `429`, no answer within 1.5 s) means no profile: the plugin starts without it. So the route needs no `PROTOCOL_VERSION`: an older gateway or an older plugin just goes without.
+
 ## Taking a call back (`RESUME`)
 
 The gateway holds a dropped call for `RESUME.graceSeconds` (60). The plugin tries again after each of `RESUME.backoffSeconds` (1, 2, 4, 8, 15, 15, 15) and joins with the same `sessionId` and `resume`. An answer with an `expected` error means the call ended while the plugin was away.
