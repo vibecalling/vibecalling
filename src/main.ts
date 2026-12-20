@@ -12,7 +12,8 @@ import { hookForGateway, type LocalHookEvent, promptForGateway } from "./hooks.t
 import { answerInterrupt } from "./interrupt.ts";
 import { createSessionLink } from "./link.ts";
 import { instructions, TOOLS } from "./mcp.ts";
-import { LIMITS, type PermissionRequest } from "./protocol.ts";
+import { fetchProfile } from "./profile.ts";
+import { LIMITS, type PermissionRequest, type Profile } from "./protocol.ts";
 import { connectRemote, type RemoteLink } from "./remote.ts";
 import { startRpcServer, type ToolResult } from "./rpc.ts";
 import {
@@ -249,6 +250,21 @@ function shutdown() {
     setTimeout(() => process.exit(0), wasInCall ? 300 : 0);
 }
 
+/**
+ * The owner's profile (their preferences for how Claude talks), read from the gateway as the server
+ * starts, so Claude Code's initialize gets them in the instructions: at most PROFILE_TIMEOUT_MS
+ * later, and without them when the gateway can't say. A changed profile reaches the next session.
+ */
+const profile: Promise<Profile> = (() => {
+    try {
+        const remote = loadRemote();
+        return remote ? fetchProfile(remote, log) : Promise.resolve({});
+    } catch {
+        // Not set up right: join_call says what is missing.
+        return Promise.resolve({});
+    }
+})();
+
 let ownerName = "the owner";
 // Vibecalling's voice performs audio tags.
 const audioTags = true;
@@ -265,7 +281,7 @@ try {
 const server = startRpcServer({
     name: "vibecalling",
     version: VERSION,
-    instructions: instructions(ownerName, audioTags, language),
+    instructions: profile.then((p) => instructions(ownerName, audioTags, language, p.instructions)),
     capabilities: {
         tools: {},
         experimental: {

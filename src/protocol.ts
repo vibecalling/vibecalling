@@ -183,4 +183,22 @@ export const LIMITS = {
     files: 4,
     /** One `file` piece, in bytes before base64: its frame stays well under `frame`. */
     filePiece: 32 * 1024,
+    /** The owner's instructions for how Claude talks to them (`Profile.instructions`). */
+    instructions: 500,
 } as const;
+
+/**
+ * Where the plugin reads the owner's profile when it starts, before any call: an HTTP GET on the
+ * gateway's own host (VIBECALLING_GATEWAY_URL with http(s) for ws(s), and this path), with
+ * `Authorization: Bearer <token>` and CLIENT_HEADER. A 200 answers a `Profile` as JSON; anything
+ * else (a refused token, a gateway without the route, no answer in time) means none, and the
+ * plugin starts without it. It is not part of the link, so PROTOCOL_VERSION doesn't cover it.
+ */
+export const PROFILE_PATH = "/profile";
+
+/**
+ * The owner's profile, as the plugin reads it at start. `instructions`: how the owner wants Claude
+ * to talk to them, in their own words, at most LIMITS.instructions characters; absent when they
+ * wrote none. Fields may be added: the plugin ignores what it doesn't know.
+ */
+export type Profile = { instructions?: string };

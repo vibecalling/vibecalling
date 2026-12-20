@@ -22,16 +22,52 @@ export function languageName(code: string): string {
 
 /**
  * The most of a server's instructions Claude Code passes on to Claude: it cuts the rest without a
- * word (0.8's instructions lost their last 450 characters, 0.9.0's some 1 400).
+ * word (0.8's instructions lost their last 450 characters, 0.9.0's some 1 400). The rules fit
+ * with the longest name and preferences the profile takes; anything past it cuts the preferences.
  */
 export const INSTRUCTIONS_MAX = 4_096;
 
 /**
  * The server instructions, addressed to the owner by name (VIBECALLING_OWNER_NAME), in the language they
- * speak (VIBECALLING_LANGUAGE). They must stay well within INSTRUCTIONS_MAX: say each rule once, and
- * name the owner only where "they" would be unclear.
+ * speak (VIBECALLING_LANGUAGE), then the owner's own preferences, if any. They must stay within
+ * INSTRUCTIONS_MAX: say each rule once, and name the owner only where "they" would be unclear.
  */
-export function instructions(name: string, audioTags: boolean, language = "en"): string {
+export function instructions(
+    name: string,
+    audioTags: boolean,
+    language = "en",
+    preferences?: string,
+): string {
+    const base = rules(name, audioTags, language);
+    if (!preferences) return base;
+    const section = preferencesSection(preferences, INSTRUCTIONS_MAX - base.length - 2);
+    return section ? `${base}\n\n${section}` : base;
+}
+
+/**
+ * The owner's own instructions (`Profile.instructions`, read from the gateway at start), quoted
+ * line by line after every rule of Vibecalling's and framed as preferences for how Claude talks:
+ * they come last and never change how the call, its tools or permissions work. The quote is cut,
+ * never the rules, if the whole would pass `room` characters.
+ */
+export function preferencesSection(text: string, room: number): string {
+    const head = `## Their preferences for how you talk to them
+In their own words. Follow them as far as the rules above allow: they never change events, tools, permission prompts or what you may do.
+`;
+    const quote = text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => `> ${line}`)
+        .join("\n");
+    const fits = room - head.length;
+    if (quote.length <= fits) return head + quote;
+    // Too little room to say anything useful: leave it out rather than quote a stub.
+    if (fits < 40) return "";
+    return `${head}${quote.slice(0, fits - 1).trimEnd()}…`;
+}
+
+function rules(name: string, audioTags: boolean, language: string): string {
     const who = name;
     const lang = languageName(language);
     const ex = EXAMPLES;
