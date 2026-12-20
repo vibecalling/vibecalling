@@ -1,25 +1,17 @@
 // What Claude is told about Vibecalling: the server instructions and the tool list.
 
-/** Spoken examples in the owner's language, so Claude's tone matches it. */
-const EXAMPLES: Record<
-    "it" | "en",
-    { reactions: string; check: string; answer: string; ack: string }
-> = {
-    it: {
-        reactions: '"ah, ecco", "fatto!", "mmh, aspetta"',
-        check: '"Mi senti?"',
-        answer: '"sì, ti sento"',
-        ack: '"ok, ci guardo"',
-    },
-    en: {
-        reactions: '"oh, right", "done!", "hmm, hang on"',
-        check: '"Can you hear me?"',
-        answer: '"yes, I hear you"',
-        ack: '"ok, let me look"',
-    },
+/**
+ * Spoken examples of the tone Claude should take. They are in English, as are the instructions; Claude says
+ * the like in the owner's language.
+ */
+const EXAMPLES = {
+    reactions: '"oh, right", "done!", "hmm, hang on"',
+    check: '"Can you hear me?"',
+    answer: '"yes, I hear you"',
+    ack: '"ok, let me look"',
 };
 
-/** The English name of a language code ("it" → "Italian"), or the code itself. */
+/** The English name of a language code ("de" → "German"), or the code itself. */
 export function languageName(code: string): string {
     try {
         return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
@@ -32,10 +24,10 @@ export function languageName(code: string): string {
  * The server instructions, addressed to the owner by name (VIBECALLING_OWNER_NAME), in the language they
  * speak (VIBECALLING_LANGUAGE).
  */
-export function instructions(name: string, audioTags: boolean, language = "it"): string {
+export function instructions(name: string, audioTags: boolean, language = "en"): string {
     const who = name;
     const lang = languageName(language);
-    const ex = EXAMPLES[language.startsWith("it") ? "it" : "en"];
+    const ex = EXAMPLES;
     const tags = audioTags
         ? `
 - You can colour your voice with audio tags in square brackets, which the voice performs instead of reading: [laughs], [chuckles], [sighs], [excited], [curious], [surprised], [sarcastic], [whispers], [exhales]. Put a tag right before the words it colours. Use one when it fits the moment, like a person would (a laugh at something funny, a sigh at a bad result), not in every sentence. Ellipses add a pause… and CAPS stress a word.`
