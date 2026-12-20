@@ -59,7 +59,8 @@ Files the owner attaches in the chat (screenshots, mostly) reach Claude as files
 
 ## Rules that make behaviour predictable
 
-- **Claude is told who it talks to and to keep the terminal silent.** The instructions use `VIBECALLING_OWNER_NAME` and say that during a call its only output is `speak`, `reply` or nothing. **Why:** without it, Claude commented every event in the terminal.
+- **Claude is told who it talks to and to keep the terminal silent.** The instructions use `VIBECALLING_OWNER_NAME` and say that during a call its only output is `speak`, `reply` or nothing: after an event (or a background agent's result) its final terminal text is empty or one short line, never a summary of what it said or posted. **Why:** without it, Claude commented every event in the terminal, and its recaps repeated the call and cost tokens.
+- **Spoken replies stay short:** one or two sentences, under about 150 characters; longer content goes in the chat with `reply`, announced in a few words. **Why:** speech is what a call costs most, and replies ran long.
 - **Every state change from outside that changes what Claude can do reaches Claude** as an `origin="state"` event (the gateway sends most of them: mute, deafen, the owner joining or leaving; the plugin adds the link coming back or being lost). Changes Claude makes itself, through `set_voice` or `join_call`, are reported in the tool result instead. **Why:** Claude must never guess whether it may speak or will be heard.
 - **No multiple-choice prompts:** the instructions tell Claude to ask in words during a call, since the owner can't see the terminal.
 
