@@ -1,6 +1,6 @@
 # Vibecalling
 
-Talk to your Claude Code session over a Discord voice call. Start a session, run `/vibecalling:call`, and it gets a voice channel of its own in your Discord server: speak there or type in its chat, and Claude answers by voice or in the chat while it keeps working in the terminal. The chat also shows a live status, the permission prompts with Approve and Deny buttons, and a few slash commands (`/stop`, `/mute`, `/leave`…). Made for when you are away from the keyboard, like in the middle of a game.
+Talk to your Claude Code session over a Discord voice call. Start a session, run `/vibecalling:call`, and it gets a voice channel of its own in your Discord server: speak there or type in its chat (drop a screenshot in, and Claude can open it), and Claude answers by voice or in the chat while it keeps working in the terminal. The chat also shows a live status, the permission prompts with Approve and Deny buttons, and a few slash commands (`/stop`, `/mute`, `/leave`…). Made for when you are away from the keyboard, like in the middle of a game.
 
 This repository is the Claude Code plugin: a small client with no runtime dependencies. The voice, Discord and the speech run on Vibecalling's servers, so **you need a Vibecalling account** to use it. Sign up at [vibecalling.app](https://vibecalling.app).
 
