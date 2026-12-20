@@ -48,6 +48,15 @@ A dropped link is not the end of the call. **Why:** a network blip or a deploy o
 - The plugin keeps a random session id for its whole life and sends it with every `join` and in the `X-Vibecalling-Session` header. When its link closes with a code that may be taken back (`RESUMABLE_CLOSE`), it reconnects on its own after each of `RESUME.backoffSeconds`, and joins again with the same id and `resume: {channelId}`. Tools asked meanwhile are told to try again in a few seconds. Claude hears once: that the connection dropped and is back, or that the call is lost. A close on purpose (`1000`), a refusal (`4xxx`) or a broken frame ends the call at once.
 - The gateway holds the call of a dropped link for `RESUME.graceSeconds`: its channel stays, and what the owner says meanwhile waits for the session to come back.
 
+## Attachments
+
+Files the owner attaches in the chat (screenshots, mostly) reach Claude as files on this machine, through the gateway: the plugin still never talks to Discord.
+
+- **The gateway fetches them and sends their bytes over the link**, base64, in `file` frames of at most 32 KiB (`LIMITS.filePiece`), followed by the `notify` that names them in `files`. `src/files.ts` puts the pieces together (no file over `LIMITS.file`, at most `LIMITS.files` per message) and saves each in a directory of the session's own under `~/.local/state/vibecalling/attachments/` (made with `mkdtemp`: `0700`; files `0600`, never overwritten), named after the Discord name made safe (no directories, no leading dot). The event's content gets a line per file: `[attachment: <path> (<type>, <size>)]`, or `[attachment lost on the way: <name>]` when its bytes didn't all come. The instructions tell Claude to open them with its Read tool.
+- **Removed when the session ends** (the MCP server shuts down); a session that crashed leaves its directory, and the next one to start removes directories untouched for 24 hours.
+- **Why over the link, not a URL:** Discord's file URLs would need the plugin to fetch from Discord (and they are signed and expire), and a separate download endpoint on the gateway would need its own authentication and a store; the link is already authenticated, ordered and paced. **Why a file, not the event:** a channel event carries only text, and Claude's Read tool already opens images, PDFs and text.
+- The gateway decides what it passes on (types, sizes) and tells Claude and the owner plainly what it did not; a plugin older than protocol 2 gets only that note.
+
 ## Rules that make behaviour predictable
 
 - **Claude is told who it talks to and to keep the terminal silent.** The instructions use `VIBECALLING_OWNER_NAME` and say that during a call its only output is `speak`, `reply` or nothing. **Why:** without it, Claude commented every event in the terminal.
