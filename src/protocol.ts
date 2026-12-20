@@ -2,8 +2,11 @@
 // close codes and the protocol version. Only types and constants, and no imports, so the server
 // can depend on this file alone.
 
-/** The version of this contract. A change that an older peer can't read raises it. */
-export const PROTOCOL_VERSION = 1;
+/**
+ * The version of this contract. A change that an older peer can't read raises it. 2: the gateway
+ * may pass on the owner's chat attachments (`file` pieces, `notify.files`).
+ */
+export const PROTOCOL_VERSION = 2;
 
 /** A permission prompt as Claude Code relays it to a channel. */
 export type PermissionRequest = {
@@ -31,6 +34,12 @@ export type InterruptResult =
     | { ok: true }
     /** windows: no tmux there; no-tmux: the session isn't in tmux; failed: tmux refused; no-answer: the session didn't reply. */
     | { ok: false; reason: "windows" | "no-tmux" | "failed" | "no-answer" };
+
+/**
+ * A file the owner attached to a chat message, passed on with the event that mentions it. Its bytes
+ * come first, in `file` frames with the same `id`; `size` is their total, in bytes.
+ */
+export type Attachment = { id: string; name: string; contentType: string; size: number };
 
 export type Request =
     /**
@@ -68,7 +77,16 @@ export type FromHub =
           expected?: boolean;
           channelId?: string;
       }
-    | { type: "notify"; content: string; meta: Record<string, string> }
+    /**
+     * An event for Claude. `files` (protocol 2): the attachments of the owner's chat message, whose
+     * pieces came just before; the plugin saves them and tells Claude where they are.
+     */
+    | { type: "notify"; content: string; meta: Record<string, string>; files?: Attachment[] }
+    /**
+     * A piece of an attachment's bytes, base64, at most `LIMITS.filePiece` bytes before encoding.
+     * The pieces of one file come in order, all before the notify that names it (protocol 2).
+     */
+    | { type: "file"; id: string; data: string }
     | { type: "permission"; request_id: string; behavior: "allow" | "deny" }
     /** The call ended from Discord (the owner's /leave, the channel deleted). */
     | { type: "ended" }
@@ -159,4 +177,10 @@ export const LIMITS = {
     preview: 2_000,
     /** A hook's or a prompt's detail label. */
     detail: 120,
+    /** One attachment the gateway passes on, in bytes; bigger ones are refused, not sent. */
+    file: 10 * 1024 * 1024,
+    /** Attachments passed on from one chat message. */
+    files: 4,
+    /** One `file` piece, in bytes before base64: its frame stays well under `frame`. */
+    filePiece: 32 * 1024,
 } as const;

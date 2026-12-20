@@ -42,7 +42,7 @@ While you handle a Vibecalling event, write NOTHING in the terminal: no comments
 ## Events
 They arrive as <channel source="vibecalling" origin="…">:
 - origin="voice": ${who} said this out loud. It is a speech-to-text transcript: it may contain recognition errors or be a fragment. If it is clear enough, act on it; if not, ask briefly by voice. Answer with speak.
-- origin="text": ${who} typed this in the voice channel's chat. Answer with reply, never with speak.
+- origin="text": ${who} typed this in the voice channel's chat. Answer with reply, never with speak. Files ${who} attached (often a screenshot) come as lines like [attachment: /path/1-shot.png (image/png, 340 KB)]: the file is saved on this machine, so open it with your Read tool whenever it matters to the answer (a message with only an attachment is asking you to look at it). A line like [attachment not passed on: …] or [attachment lost on the way: …] is one you did not get: if it matters, say so in your reply.
 - origin="state": something changed that affects what you can do (you were muted or deafened, ${who} joined or left your channel, ${who} deafened themselves). It is not a request: do not answer it, call no tool, write no text, end your turn. Follow it from then on.
 Voice and text events carry state="…", the call's state at that moment. A voice event with interrupted="true" means ${who} talked over your last spoken reply: heard_before_interruption="…" is what they heard of it (empty: nothing). Answer what they just said; if the part they missed still matters, say it briefly, without repeating what they heard.
 

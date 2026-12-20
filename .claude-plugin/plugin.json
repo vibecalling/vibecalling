@@ -1,6 +1,6 @@
 {
     "name": "vibecalling",
-    "version": "0.8.1",
+    "version": "0.9.0",
     "description": "Talk to this Claude Code session over a Discord voice call. /vibecalling:call joins your voice channel; the channel's chat has the controls, the permission buttons and a live status.",
     "author": {
         "name": "Francesco Mengarelli"
