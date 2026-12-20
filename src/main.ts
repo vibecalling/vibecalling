@@ -4,9 +4,10 @@
 // WebSocket, authenticated with the owner's token.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server as NetServer } from "node:net";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { ConfigError, loadProfile, loadRemote } from "./config.ts";
 import { CallError } from "./errors.ts";
+import { createInbox, sweepStale } from "./files.ts";
 import { hookForGateway, type LocalHookEvent, promptForGateway } from "./hooks.ts";
 import { answerInterrupt } from "./interrupt.ts";
 import { createSessionLink } from "./link.ts";
@@ -34,6 +35,10 @@ const claudePid = findClaudePid();
 const prompts = new Map<string, PermissionRequest>();
 /** The session's tmux pane as the hooks report it, when this server's environment lacks it. */
 let hookPane: string | null = null;
+/** Every session's attachments, each in a private directory of its own; removed when it ends. */
+const ATTACHMENTS_DIR = join(STATE_DIR, "attachments");
+sweepStale(ATTACHMENTS_DIR);
+const inbox = createInbox({ parent: ATTACHMENTS_DIR, log });
 
 /** Links to the hosted gateway. */
 function connectHub(sessionId: string): Promise<RemoteLink> {
@@ -49,9 +54,11 @@ const link = createSessionLink({
     connect: connectHub,
     onMessage: (m, l) => {
         switch (m.type) {
+            case "file":
+                return inbox.piece(m);
             case "notify":
                 return server.notify("notifications/claude/channel", {
-                    content: m.content,
+                    content: m.files ? inbox.deliver(m.content, m.files) : m.content,
                     meta: m.meta,
                 });
             case "permission":
@@ -238,6 +245,7 @@ function shutdown() {
     const wasInCall = link.inCall();
     link.close();
     stopHookServer();
+    inbox.clear();
     setTimeout(() => process.exit(0), wasInCall ? 300 : 0);
 }
 

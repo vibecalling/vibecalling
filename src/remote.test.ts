@@ -44,7 +44,7 @@ test("messages round-trip as JSON and carry the bearer token", async () => {
     peer.send({ type: "hook", event: { kind: "stop" } } as unknown as ToHub);
     expect(await got).toEqual({ type: "ended" });
     expect(seen.auth).toBe("Bearer bs_test");
-    expect(seen.client).toMatch(/^plugin\/\d+\.\d+\.\d+; protocol=1$/);
+    expect(seen.client).toMatch(/^plugin\/\d+\.\d+\.\d+; protocol=2$/);
     expect(peer.ready).toEqual({ type: "ready", protocol: 1, audioTags: true });
     peer.close();
 });

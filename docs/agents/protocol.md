@@ -2,6 +2,11 @@
 
 The contract between the plugin and the gateway. Its source of truth is `src/protocol.ts`: types and constants only, no imports. This page says what each message is for and the rules for changing it. Why it is built this way: [architecture.md](architecture.md), "Protocol" and "Taking a call back after a drop".
 
+## Versions
+
+- **1:** the first.
+- **2:** the gateway may pass on the owner's chat attachments (`file`, `notify.files`). It sends them only to a plugin that says protocol 2; an older one gets a line in the event saying the file was not passed on.
+
 ## Rules for changing it
 
 - **The protocol is a public contract.** `src/protocol.ts` changes here first, in a tagged release; the gateway depends on this repository pinned to a tag and follows.
@@ -56,7 +61,8 @@ Rates per link: 30 frames in a burst then 10 per second, 4 replies in a burst th
 ## Gateway → plugin (`FromHub`)
 
 - `{type:"response", id, result?, error?, expected?, channelId?}`: `expected` errors are for Claude to read (a `CallError`).
-- `{type:"notify", content, meta}`: an event for Claude; `meta.origin` is `voice`, `text` or `state`.
+- `{type:"notify", content, meta, files?}`: an event for Claude; `meta.origin` is `voice`, `text` or `state`. `files` (protocol 2): the owner's chat attachments, `[{id, name, contentType, size}]`, at most `LIMITS.files` (4) of at most `LIMITS.file` (10 MiB) each; the plugin saves them and adds a line per file to `content` (architecture.md, "Attachments").
+- `{type:"file", id, data}` (protocol 2): a piece of an attachment, base64 of at most `LIMITS.filePiece` (32 KiB) bytes. The pieces of a file come in order, all before the `notify` that names it; pieces no notify names are dropped.
 - `{type:"permission", request_id, behavior}`: the owner answered a prompt in Discord.
 - `{type:"ended"}`: the call ended (the owner's `/leave`, or a refusal after a refresh); the plugin closes the link and reports nothing more.
 - `{type:"ready", …}`: see the handshake.
