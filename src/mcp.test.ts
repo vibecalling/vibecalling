@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { instructions, languageName } from "./mcp.ts";
+import { INSTRUCTIONS_MAX, instructions, languageName } from "./mcp.ts";
 
 test("the instructions follow the owner's language", () => {
     expect(languageName("de")).toBe("German");
@@ -21,4 +21,14 @@ test("the instructions keep the terminal near silent and spoken replies short", 
     expect(text).toContain("results of background agents or tasks");
     expect(text).toContain("user-visible response, one short line is enough");
     expect(text).toContain("under about 150 characters");
+});
+
+test("the instructions fit what Claude Code passes on, with room to spare", () => {
+    // The longest name the profile takes, and a long language name.
+    for (const tags of [true, false]) {
+        const text = instructions("x".repeat(64), tags, "nb");
+        expect(text.length).toBeLessThanOrEqual(INSTRUCTIONS_MAX - 700);
+        // Every section made it: Claude Code would have cut the last ones silently.
+        expect(text).toContain("## Controls");
+    }
 });
