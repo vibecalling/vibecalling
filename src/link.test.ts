@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { CallError } from "./errors.ts";
 import { createSessionLink } from "./link.ts";
-import type { FromHub, ToHub } from "./protocol.ts";
+import { type FromHub, RESUME, type ToHub } from "./protocol.ts";
 import { LinkRefused, type RemoteLink } from "./remote.ts";
 
 /** A gateway link that answers joins and leaves as `answer` says. */
@@ -56,28 +56,39 @@ const ok =
         ...(m.method === "join" ? { channelId } : {}),
     });
 
-function world(connects: (() => Promise<RemoteLink>)[]) {
+/** `random`: what the jitter draws, 0.5 being none; `connectMs`: how long each try takes. */
+function world(
+    connects: (() => Promise<RemoteLink>)[],
+    o: { random?: () => number; connectMs?: number } = {},
+) {
     const told: string[] = [];
     const calls: boolean[] = [];
     const waits: number[] = [];
     let n = 0;
+    let clock = 0;
     const s = createSessionLink({
         connect: () => {
             const next = connects[Math.min(n++, connects.length - 1)];
+            clock += o.connectMs ?? 0;
             return next ? next() : Promise.reject(new Error("no more"));
         },
         onMessage: () => {},
         tell: (t) => void told.push(t),
         onCall: (c) => void calls.push(c),
         log: () => {},
-        sleep: async (ms) => void waits.push(ms),
+        sleep: async (ms) => {
+            waits.push(ms);
+            clock += ms;
+        },
+        now: () => clock,
+        random: o.random ?? (() => 0.5),
         sessionId: "session-1",
     });
     return { s, told, calls, waits, connects: () => n };
 }
 
 const tick = async () => {
-    for (let i = 0; i < 20; i++) await Promise.resolve();
+    for (let i = 0; i < 500; i++) await Promise.resolve();
 };
 
 test("a dropped link reconnects and takes the call back in the same channel", async () => {
@@ -133,16 +144,59 @@ test("a call that ended while away is lost, with the gateway's reason", async ()
     expect(w.s.inCall()).toBe(false);
 });
 
-test("a gateway that never comes back: the waits back off, then the call is lost", async () => {
+test("a gateway that never comes back: tries every few seconds while the call is held, then it is lost", async () => {
     const first = fakeLink(ok());
     const down = () => Promise.reject(new LinkRefused("can't reach", false));
     const w = world([async () => first, down]);
     await w.s.join("proj");
     first.drop(1012);
     await tick();
-    expect(w.waits).toEqual([1000, 2000, 4000, 8000, 15000, 15000, 15000]);
+    expect(w.waits.slice(0, 6)).toEqual([1000, 2000, 3000, 4000, 4000, 4000]);
+    const total = w.waits.reduce((a, b) => a + b, 0) / 1000;
+    expect(total).toBeLessThanOrEqual(RESUME.graceSeconds);
+    expect(total).toBeGreaterThan(RESUME.graceSeconds - 4);
     expect(w.told).toEqual([expect.stringContaining("could not be restored")]);
     expect(w.s.inCall()).toBe(false);
+});
+
+test("tries that hang count toward the time: the call is given up when the gateway lets it go", async () => {
+    const first = fakeLink(ok());
+    const down = () => Promise.reject(new LinkRefused("can't reach", false));
+    // Each try waits out the 15 s for ready: about 19 s a round.
+    const w = world([async () => first, down], { connectMs: 15_000 });
+    await w.s.join("proj");
+    first.drop();
+    await tick();
+    expect(w.waits.length).toBeLessThanOrEqual(11);
+    expect(w.s.inCall()).toBe(false);
+});
+
+test("a gateway back after two and a half minutes still gets the session back", async () => {
+    const first = fakeLink(ok());
+    const second = fakeLink(ok());
+    const down = () => Promise.reject(new LinkRefused("can't reach", false));
+    // 39 tries take 1 + 2 + 3 + 36 * 4 = 150 s.
+    const w = world([async () => first, ...Array(38).fill(down), async () => second]);
+    await w.s.join("proj");
+    first.drop(1012);
+    await tick();
+    expect(w.told).toEqual([expect.stringContaining("is back")]);
+    expect(w.waits.reduce((a, b) => a + b, 0)).toBe(150_000);
+    expect(w.s.inCall()).toBe(true);
+});
+
+test("the waits are jittered, half to one and a half times, so sessions don't all return at once", async () => {
+    const waitsWith = async (random: () => number) => {
+        const first = fakeLink(ok());
+        const down = () => Promise.reject(new LinkRefused("can't reach", false));
+        const w = world([async () => first, down, down, async () => fakeLink(ok())], { random });
+        await w.s.join("proj");
+        first.drop(1012);
+        await tick();
+        return w.waits;
+    };
+    expect(await waitsWith(() => 0)).toEqual([500, 1000, 1500]);
+    expect(await waitsWith(() => 1)).toEqual([1500, 3000, 4500]);
 });
 
 test("a final refusal while reconnecting stops at once", async () => {
