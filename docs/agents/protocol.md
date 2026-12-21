@@ -78,4 +78,6 @@ Not part of the link: a plain HTTP request the plugin makes when its server star
 
 ## Taking a call back (`RESUME`)
 
-The gateway holds a dropped call for `RESUME.graceSeconds` (60). The plugin tries again after each of `RESUME.backoffSeconds` (1, 2, 4, 8, 15, 15, 15) and joins with the same `sessionId` and `resume`. An answer with an `expected` error means the call ended while the plugin was away.
+The gateway holds a dropped call for at least `RESUME.graceSeconds` (180). For that long, by the clock, the plugin tries again: it waits `RESUME.backoffSeconds` (1, 2, 3, then 4 s each time), each wait up to `RESUME.jitter` (half) shorter or longer at random, and joins with the same `sessionId` and `resume`. An answer with an `expected` error means the call ended while the plugin was away.
+
+These numbers are each side's own and never cross the link, so changing them doesn't raise `PROTOCOL_VERSION`. Until 0.10.1 they were 60 s and 1, 2, 4, 8, 15, 15, 15 s. An older plugin gives up sooner than the gateway does; a newer plugin whose call an older gateway already let go is told the call ended.
