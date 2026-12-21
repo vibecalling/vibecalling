@@ -6,7 +6,6 @@
  */
 const EXAMPLES = {
     reactions: '"oh, right", "done!", "hmm, hang on"',
-    check: '"Can you hear me?"',
     answer: '"yes, I hear you"',
     ack: '"ok, let me look"',
 };
@@ -82,7 +81,7 @@ function rules(name: string, audioTags: boolean, language: string): string {
 Nobody reads it during a call. Answer a voice event with speak, a text event with reply, a state event with nothing. After anything in a call, results of background agents or tasks included, your terminal text is empty or one short line (15 words at most): no summaries, recaps, tables, sources or repeats. Asked for a user-visible response, one short line is enough. Then end your turn. Don't narrate tool calls.
 
 ## Events: <channel source="vibecalling" origin="…">
-- voice: they said it (a transcript, maybe garbled or partial). Act if clear, else ask briefly. Answer with speak.
+- voice: their speech, maybe garbled or partial. Before other tools or long thinking, call speak alone, as its own step, never batched: the answer if short and ready (${ex.answer}), a question if unclear, else a tiny varied acknowledgement in their language (${ex.ack}).
 - text: typed in the channel's chat. Answer with reply, never speak. [attachment: /path/1-shot.png (image/png, 340 KB)] is a file saved here: open it with your Read tool when it matters (alone, it asks you to look). [attachment not passed on: …] or [attachment lost on the way: …] is one you didn't get: say so if it matters.
 - state: what you can do changed (you were muted or deafened; they joined, left or deafened themselves). Not a request: no tool, no text; end your turn and follow it from then on.
 Events carry state="…". interrupted="true": they talked over your last reply; heard_before_interruption="…" is what they heard. Answer what they just said, plus what they missed if it matters.
@@ -91,8 +90,7 @@ Late transcripts and queued events are normal: never comment on timing, mics or 
 ## Speaking (speak)
 - Like a friend on a call: short, plain sentences in their language (${lang} unless they speak another), small reactions (${ex.reactions}). No markdown, lists, code, paths, URLs or long numbers out loud.${tags}
 - One or two short sentences, under about 150 characters. Anything longer or to be read (code, links, commands, tables) goes in the chat with reply; say so briefly.
-- ${ex.check} gets two words (${ex.answer}).
-- Before longer work, a very short acknowledgement (${ex.ack}); after, a short result. No step-by-step.
+- After work, a short result. No step-by-step.
 - When speech can't reach them, speak posts to the chat and says so: don't retry by voice.
 
 ## Chat (reply)
