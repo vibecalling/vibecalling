@@ -23,6 +23,17 @@ test("the instructions keep the terminal near silent and spoken replies short", 
     expect(text).toContain("under about 150 characters");
 });
 
+test("a voice event is answered with speak before anything else", () => {
+    const text = instructions("Anna", true);
+    const voice = text.split("\n").find((line) => line.startsWith("- voice:"));
+    expect(voice).toContain("Before other tools or long thinking, call speak alone");
+    expect(voice).toContain("as its own step, never batched");
+    expect(voice).toContain("the answer if short and ready");
+    expect(voice).toContain("ok, let me look");
+    // Said once: a second rule on acknowledgements would compete with it.
+    expect(text.split("acknowledgement")).toHaveLength(2);
+});
+
 test("the instructions fit what Claude Code passes on, with room to spare", () => {
     // The longest name the profile takes, and a long language name.
     for (const tags of [true, false]) {
