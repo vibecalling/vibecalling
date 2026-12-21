@@ -108,10 +108,23 @@ export interface LinkPeer<Out, In> {
 }
 
 /**
- * How long, in seconds, the gateway keeps a call whose link dropped (not closed on purpose), for
- * the plugin to take it back with the same `sessionId`; and the plugin's waits between tries.
+ * Taking a call back after its link dropped (not closed on purpose), with the same `sessionId`.
+ * Nothing here crosses the link: each side works with a peer that has other numbers.
  */
-export const RESUME = { graceSeconds: 60, backoffSeconds: [1, 2, 4, 8, 15, 15, 15] } as const;
+export const RESUME = {
+    /**
+     * How long the gateway keeps the call, at least, and how long the plugin goes on trying, from
+     * the drop. (60 until plugin 0.10.1.)
+     */
+    graceSeconds: 180,
+    /** The plugin's waits between tries; the last one repeats until `graceSeconds` have passed. */
+    backoffSeconds: [1, 2, 3, 4],
+    /**
+     * Each wait is drawn at random up to this share shorter or longer, so the sessions a restart
+     * cut off at the same moment don't all come back at the same moment.
+     */
+    jitter: 0.5,
+} as const;
 
 /**
  * Close codes after which a call may be taken back: the link dropped, or the gateway went away

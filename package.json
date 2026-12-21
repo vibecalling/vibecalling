@@ -1,6 +1,6 @@
 {
     "name": "@vibecalling/plugin",
-    "version": "0.10.1",
+    "version": "0.11.0",
     "description": "Vibecalling's Claude Code plugin: talk to a Claude Code session over a Discord voice call.",
     "license": "MIT",
     "private": true,

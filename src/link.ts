@@ -1,7 +1,7 @@
 // This session's link to the gateway, while it is in a call: joining, the requests Claude's tools
 // make, and taking the call back after the connection drops. A drop is not the end of the call:
-// the gateway holds it for a minute (RESUME.graceSeconds), and the link reconnects on its own and
-// joins again with the same session id. Claude hears about it once: when the call is back, or
+// the gateway holds it for a few minutes (RESUME.graceSeconds), and the link reconnects on its own
+// and joins again with the same session id. Claude hears about it once: when the call is back, or
 // when it is lost for good.
 import { randomUUID } from "node:crypto";
 import { CallError } from "./errors.ts";
@@ -46,11 +46,17 @@ export function createSessionLink(o: {
     onCall: (inCall: boolean) => void;
     log: (m: string) => void;
     sleep?: (ms: number) => Promise<void>;
+    /** Waits between tries; the last one repeats until RESUME.graceSeconds have passed. */
     backoffSeconds?: readonly number[];
+    now?: () => number;
+    /** 0 to 1, for the jitter. */
+    random?: () => number;
     sessionId?: string;
 }): SessionLink {
     const sleep = o.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
     const backoff = o.backoffSeconds ?? RESUME.backoffSeconds;
+    const now = o.now ?? Date.now;
+    const random = o.random ?? Math.random;
     /** For the whole life of this server: the gateway knows the session's call by it. */
     const sessionId = o.sessionId ?? randomUUID();
     let link: RemoteLink | null = null;
@@ -146,11 +152,21 @@ export function createSessionLink(o: {
         });
     }
 
+    /** The wait before try `n` (from 0), in ms, jittered. */
+    function waitBefore(n: number): number {
+        const seconds = backoff[Math.min(n, backoff.length - 1)] ?? 1;
+        return seconds * 1000 * (1 + RESUME.jitter * (2 * random() - 1));
+    }
+
     async function reconnect() {
         reconnecting = true;
+        // By the clock, not by a number of tries: one against a network that swallows it takes long.
+        const until = now() + RESUME.graceSeconds * 1000;
         try {
-            for (const seconds of backoff) {
-                await sleep(seconds * 1000);
+            for (let n = 0; ; n++) {
+                const wait = waitBefore(n);
+                if (now() + wait > until) break;
+                await sleep(wait);
                 if (!call) return; // Left meanwhile.
                 let l: RemoteLink;
                 try {
