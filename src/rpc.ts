@@ -15,7 +15,11 @@ export type ToolResult = { content: { type: "text"; text: string }[]; isError?: 
 export type RpcServerOptions = {
     name: string;
     version: string;
-    instructions: string;
+    /**
+     * The server instructions; a promise holds the answer to initialize until it settles, so it
+     * must settle quickly (the profile read has its own short timeout).
+     */
+    instructions: string | Promise<string>;
     capabilities: Json;
     tools: unknown[];
     /** `progress` tells the client how a slow call is going, when it asked to know. */
@@ -51,7 +55,7 @@ export function startRpcServer(o: RpcServerOptions) {
                         protocolVersion: negotiate(params.protocolVersion),
                         capabilities: o.capabilities,
                         serverInfo: { name: o.name, version: o.version },
-                        instructions: o.instructions,
+                        instructions: await o.instructions,
                     },
                 });
             case "ping":

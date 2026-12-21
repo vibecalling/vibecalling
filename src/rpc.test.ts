@@ -38,3 +38,30 @@ test("serves initialize and tool calls, and routes notifications", async () => {
     expect(call.result.content[0].text).toBe("called speak");
     expect(seen).toEqual(["notifications/claude/channel/permission_request"]);
 });
+
+test("holds initialize's answer until instructions given as a promise settle", async () => {
+    const input = new PassThrough();
+    const written: string[] = [];
+    let settle: (s: string) => void = () => {};
+    startRpcServer({
+        name: "t",
+        version: "1",
+        instructions: new Promise<string>((r) => {
+            settle = r;
+        }),
+        capabilities: {},
+        tools: [],
+        callTool: async () => ({ content: [] }),
+        onNotification: () => {},
+        onClose: () => {},
+        log: () => {},
+        input,
+        output: { write: (s) => written.push(s) },
+    });
+    input.write('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n');
+    await Bun.sleep(20);
+    expect(written).toEqual([]);
+    settle("with the owner's preferences");
+    await Bun.sleep(20);
+    expect(JSON.parse(written[0] ?? "{}").result.instructions).toBe("with the owner's preferences");
+});

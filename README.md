@@ -32,7 +32,7 @@ In a session, `/vibecalling:call` joins (`/vibecalling:call name` names the chan
 
 ## What it sends
 
-The plugin sends Vibecalling's gateway only what the call needs: the text Claude says or writes, a permission prompt's preview, and short status labels. Never a file's contents or a whole command. The protocol is documented in [docs/agents/protocol.md](docs/agents/protocol.md). Security reports: [SECURITY.md](SECURITY.md).
+The plugin sends Vibecalling's gateway only what the call needs: the text Claude says or writes, a permission prompt's preview, and short status labels. Never a file's contents or a whole command. When a session starts, it asks the gateway for the preferences you wrote in the Vibecalling app for how Claude talks to you, and adds them to Claude's instructions. The protocol is documented in [docs/agents/protocol.md](docs/agents/protocol.md). Security reports: [SECURITY.md](SECURITY.md).
 
 ## Develop
 
