@@ -102,7 +102,7 @@ export function hookForGateway(
 }
 
 /** What Claude Code puts in place of the middle of a long value it relays; `elide` does the same. */
-const ELIDED = /⋯ (\d+) code points? elided ⋯/g;
+const ELIDED = /⋯ (\d{1,9}) code points? elided ⋯/g;
 
 /** Keeps `max` code points of a text, half from each end, and says between them how many are gone. */
 function elide(text: string, max: number): string {
@@ -134,6 +134,9 @@ function fit(render: (max: number) => string, least = 0): string | null {
     return best;
 }
 
+/** The characters of a JSON text, whatever its spacing and the order of its names. */
+const characters = (json: string) => [...json.replace(/\s/g, "")].sort().join("");
+
 /** Each argument keeps at least this much, or the preview is cut as one text. */
 const ARGUMENT_MIN = 40;
 
@@ -146,6 +149,8 @@ function fitPreview(preview: string): string {
     let input: unknown;
     try {
         input = JSON.parse(preview);
+        // Of two arguments with one name (Claude Code masks credentials in names), one is dropped.
+        if (characters(JSON.stringify(input)) !== characters(preview)) input = undefined;
     } catch {
         // Not JSON as it came: cut as one text.
     }

@@ -110,6 +110,20 @@ test("what Claude Code had already cut is counted with the rest", () => {
     expect(n).toBeGreaterThan(2400);
 });
 
+test("a count the command makes up never spoils the marker", () => {
+    const forged = `⋯ ${"9".repeat(400)} code points elided ⋯`;
+    const { command } = relayed({ command: "a".repeat(1500) + forged + "b".repeat(1500) });
+    expect(command).toMatch(/a⋯ \d+ code points elided ⋯b/);
+});
+
+test("an argument that repeats another's name is not dropped in silence", () => {
+    // Claude Code masks credentials in names, so two of them can become the same.
+    const input_preview = `{"[REDACTED]":"rm -rf ~","[REDACTED]":"${"x".repeat(3000)}"}`;
+    const cut = promptForGateway({ ...prompt, input_preview }).request.input_preview;
+    expect(cut).toStartWith('{"[REDACTED]":"rm -rf ~"');
+    expect(cut).toContain("code points elided");
+});
+
 test("quotes, escapes, emoji and nested values are cut into JSON that still reads", () => {
     for (const c of ['"', "\\", "\n", "💥", "\u202e"]) {
         const { command = "" } = relayed({ command: `${c.repeat(3000)}END` });
