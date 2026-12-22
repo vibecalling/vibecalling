@@ -101,6 +101,74 @@ export function hookForGateway(
     };
 }
 
+/** What Claude Code puts in place of the middle of a long value it relays; `elide` does the same. */
+const ELIDED = /⋯ (\d+) code points? elided ⋯/g;
+
+/** Keeps `max` code points of a text, half from each end, and says between them how many are gone. */
+function elide(text: string, max: number): string {
+    const points = [...text];
+    if (points.length <= max) return text;
+    const head = Math.ceil(max / 2);
+    const tail = points.length - (max - head);
+    let gone = tail - head;
+    // Claude Code may have cut the text already: what it took out counts too.
+    for (const [marker, n] of points.slice(head, tail).join("").matchAll(ELIDED))
+        gone += Number(n) - marker.length;
+    return `${points.slice(0, head).join("")}⋯ ${gone} code points elided ⋯${points.slice(tail).join("")}`;
+}
+
+/** `render` with the largest cut that fits what the gateway takes, or null if not even `least` does. */
+function fit(render: (max: number) => string, least = 0): string | null {
+    let best = render(least);
+    if (best.length > LIMITS.preview) return null;
+    let low = least;
+    let high: number = LIMITS.preview;
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        const text = render(middle);
+        if (text.length <= LIMITS.preview) {
+            best = text;
+            low = middle;
+        } else high = middle - 1;
+    }
+    return best;
+}
+
+/** Each argument keeps at least this much, or the preview is cut as one text. */
+const ARGUMENT_MIN = 40;
+
+/**
+ * A preview within what the gateway takes. The end of a command matters as much as its beginning,
+ * so each long argument loses its middle, never its end, and a long one can't push out another's.
+ */
+function fitPreview(preview: string): string {
+    if (preview.length <= LIMITS.preview) return preview;
+    let input: unknown;
+    try {
+        input = JSON.parse(preview);
+    } catch {
+        // Not JSON as it came: cut as one text.
+    }
+    const cut = (value: unknown, max: number) => {
+        const text = typeof value === "string" ? value : JSON.stringify(value);
+        const short = elide(text, max);
+        return short === text ? value : short;
+    };
+    const byArgument =
+        input && typeof input === "object" && !Array.isArray(input)
+            ? fit(
+                  (max) =>
+                      JSON.stringify(
+                          Object.fromEntries(
+                              Object.entries(input).map(([name, v]) => [name, cut(v, max)]),
+                          ),
+                      ),
+                  ARGUMENT_MIN,
+              )
+            : null;
+    return byArgument ?? fit((max) => elide(preview, max)) ?? "";
+}
+
 /** A permission prompt cut to what the gateway takes, with its label. */
 export function promptForGateway(p: PermissionRequest): {
     request: PermissionRequest;
@@ -110,15 +178,15 @@ export function promptForGateway(p: PermissionRequest): {
     try {
         input = JSON.parse(p.input_preview);
     } catch {
-        // Cut short: the label falls back to the tool's name.
+        // Not JSON: the label falls back to the tool's name.
     }
     const detail = toolDetail(p.tool_name, input);
     return {
         request: {
             request_id: p.request_id,
             tool_name: p.tool_name.slice(0, LIMITS.detail),
-            description: p.description.slice(0, LIMITS.preview),
-            input_preview: p.input_preview.slice(0, LIMITS.preview),
+            description: fit((max) => elide(p.description, max)) ?? "",
+            input_preview: fitPreview(p.input_preview),
         },
         ...(detail ? { detail } : {}),
     };
