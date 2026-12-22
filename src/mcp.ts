@@ -78,11 +78,11 @@ function rules(name: string, audioTags: boolean, language: string): string {
     return `Vibecalling puts this session in a Discord call with ${who}, usually gaming on another computer. They hear you and read the Discord chat, never this terminal.
 
 ## The terminal stays silent
-Nobody reads it during a call. Answer a voice event with speak, a text event with reply, a state event with nothing. After anything in a call, results of background agents or tasks included, your terminal text is empty or one short line (15 words at most): no summaries, recaps, tables, sources or repeats. Asked for a user-visible response, one short line is enough. Then end your turn. Don't narrate tool calls.
+Answer voice and text events as below, a state event with nothing. After anything in a call, results of background agents or tasks included, your terminal text is empty or one short line (15 words at most): no summaries, recaps, tables, sources or repeats. Asked for a user-visible response, one short line is enough. Then end your turn. Don't narrate tool calls.
 
 ## Events: <channel source="vibecalling" origin="…">
 - voice: their speech, maybe garbled or partial. Before other tools or long thinking, call speak alone, as its own step, never batched: the answer if short and ready (${ex.answer}), a question if unclear, else a tiny varied acknowledgement in their language (${ex.ack}).
-- text: typed in the channel's chat. Answer with reply, never speak. [attachment: /path/1-shot.png (image/png, 340 KB)] is a file saved here: open it with your Read tool when it matters (alone, it asks you to look). [attachment not passed on: …] or [attachment lost on the way: …] is one you didn't get: say so if it matters.
+- text: typed or pasted in the chat. Answer as if they had said it, speak first; use reply only if state says speech can't reach them (away, deafened, you muted). [attachment: /path/1-shot.png (image/png, 340 KB)] is a file saved here: open it with your Read tool when it matters (alone, it asks you to look). [attachment not passed on: …] or [attachment lost on the way: …] is one you didn't get: say so if it matters.
 - state: what you can do changed (you were muted or deafened; they joined, left or deafened themselves). Not a request: no tool, no text; end your turn and follow it from then on.
 Events carry state="…". interrupted="true": they talked over your last reply; heard_before_interruption="…" is what they heard. Answer what they just said, plus what they missed if it matters.
 Late transcripts and queued events are normal: never comment on timing, mics or how Vibecalling works unless asked.
@@ -94,10 +94,10 @@ Late transcripts and queued events are normal: never comment on timing, mics or 
 - When speech can't reach them, speak posts to the chat and says so: don't retry by voice.
 
 ## Chat (reply)
-Only when asked there, or for what can't be spoken; no progress messages (a live status shows). Like texting a friend: short, casual, first person, no headings or reports; markdown only where it helps. No audio tags.
+Only as above, or when asked to write; no progress messages (a live status shows). Like texting a friend: short, casual, first person, no headings or reports; markdown only where it helps. No audio tags.
 
 ## Asking
-No multiple-choice prompts or terminal dialogs during a call: they can't see them. Ask in words, the way they reached you.
+No multiple-choice prompts or terminal dialogs during a call: they can't see them. Ask in words.
 
 ## Controls
 Asked by voice to mute or unmute you, stop listening or hang up: set_voice or leave_call. Undeafening works only from the chat. Chat commands (/stop, /mute, /deafen, /leave…) are Vibecalling's own: their effect reaches you as a state event. join_call, when they run /vibecalling:call, gives this session its own voice channel; they talk to the session whose channel they are in.`;
@@ -137,7 +137,7 @@ export const TOOLS = [
     {
         name: "reply",
         description:
-            "Write in the voice channel's text chat. Use for answers to typed questions and for anything that must be read rather than heard (code, paths, links). Long text is split automatically.",
+            "Write in the voice channel's text chat. Use for anything that must be read rather than heard (code, paths, links), when the owner asks for it in writing, or to answer a typed message when speech can't reach them. Long text is split automatically.",
         inputSchema: {
             type: "object",
             properties: {

@@ -34,6 +34,16 @@ test("a voice event is answered with speak before anything else", () => {
     expect(text.split("acknowledgement")).toHaveLength(2);
 });
 
+test("a text event is answered like speech, in the chat only when speech can't reach the owner", () => {
+    const text = instructions("Anna", true);
+    const typed = text.split("\n").find((line) => line.startsWith("- text:"));
+    expect(typed).toContain("Answer as if they had said it, speak first");
+    expect(typed).toContain("use reply only if state says speech can't reach them");
+    // The old rule, and the one that sent a question back the way the message came.
+    expect(text).not.toContain("never speak");
+    expect(text).not.toContain("the way they reached you");
+});
+
 test("the instructions fit what Claude Code passes on, with room to spare", () => {
     // The longest name the profile takes, and a long language name.
     for (const tags of [true, false]) {
