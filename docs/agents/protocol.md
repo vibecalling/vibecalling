@@ -52,7 +52,7 @@ After `ready`, a close with a code in `RESUMABLE_CLOSE` (`1001`, `1005`, `1006`,
 - `{type:"request", id, method:"speak", text}`: at most 4 000 characters.
 - `{type:"request", id, method:"reply", text, replyTo?}`: at most 8 000 characters.
 - `{type:"request", id, method:"setVoice", voice:{muted?, deafened?}}`
-- `{type:"permission_request", request:{request_id, tool_name, description, input_preview}, detail?}`: the preview and the description at most 2 000 characters each; `detail` the prompt's label.
+- `{type:"permission_request", request:{request_id, tool_name, description, input_preview}, detail?}`: the preview and the description at most 2 000 characters each (`LIMITS.preview`); `detail` the prompt's label. Longer ones lose their middle, never their end, with `⋯ N code points elided ⋯` in its place (see architecture.md, "Protocol"). Plugins up to 0.11.1 sent only the first 2 000 characters and said nothing, so for them the gateway takes a preview of exactly that length that isn't whole JSON as cut.
 - `{type:"hook", event:{event, tool_name?, detail?, answers?}}`: `event` is `UserPromptSubmit`, `PreToolUse`, `PostToolUse` or `Stop`; `detail` a label of at most 120 characters (the plugin cuts its own to 80); `answers` the id of the permission prompt a finished call answered in the terminal.
 - `{type:"interrupted", id, ok, reason?}`: the answer to `interrupt`.
 

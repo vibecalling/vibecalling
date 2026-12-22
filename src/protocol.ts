@@ -186,7 +186,11 @@ export const LIMITS = {
     name: 96,
     speak: 4_000,
     reply: 8_000,
-    /** A permission prompt's input preview, and its description. */
+    /**
+     * A permission prompt's input preview, and its description. The plugin takes the middle out of
+     * longer ones and says so in its place, as Claude Code does: "⋯ 1534 code points elided ⋯".
+     * (Until plugin 0.11.1 it kept only the beginning, and said nothing.)
+     */
     preview: 2_000,
     /** A hook's or a prompt's detail label. */
     detail: 120,
