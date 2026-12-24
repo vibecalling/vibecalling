@@ -34,11 +34,11 @@ test("a voice event is answered with speak before anything else", () => {
     expect(text.split("acknowledgement")).toHaveLength(2);
 });
 
-test("a text event is answered in the chat only, never by voice", () => {
+test("a text event is answered in the chat only, unless they said by voice they'd send it", () => {
     const text = instructions("Anna", true);
     const typed = text.split("\n").find((line) => line.startsWith("- text:"));
     expect(typed).toContain("Answer with reply only, never speak");
-    expect(typed).toContain("unless they ask you to say it");
+    expect(typed).toContain("If they said by voice they'd send it, answer as a voice event");
     // The old rule, which had typed messages answered out loud.
     expect(text).not.toContain("as if they had said it");
     const reply = TOOLS.find((t) => t.name === "reply");
