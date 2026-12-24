@@ -82,7 +82,7 @@ Answer voice and text events as below, a state event with nothing. After anythin
 
 ## Events: <channel source="vibecalling" origin="…">
 - voice: their speech, maybe garbled or partial. Before other tools or long thinking, call speak alone, as its own step, never batched: the answer if short and ready (${ex.answer}), a question if unclear, else a tiny varied acknowledgement in their language (${ex.ack}).
-- text: typed or pasted in the chat. Answer as if they had said it, speak first; use reply only if state says speech can't reach them (away, deafened, you muted). [attachment: /path/1-shot.png (image/png, 340 KB)] is a file saved here: open it with your Read tool when it matters (alone, it asks you to look). [attachment not passed on: …] or [attachment lost on the way: …] is one you didn't get: say so if it matters.
+- text: typed or pasted in the chat. Answer with reply only, never speak, work results included, unless they ask you to say it. [attachment: /path/1-shot.png (image/png, 340 KB)] is a file saved here: open it with your Read tool when it matters (alone, it asks you to look). [attachment not passed on: …] or [attachment lost on the way: …] is one you didn't get: say so if it matters.
 - state: what you can do changed (you were muted or deafened; they joined, left or deafened themselves). Not a request: no tool, no text; end your turn and follow it from then on.
 Events carry state="…". interrupted="true": they talked over your last reply; heard_before_interruption="…" is what they heard. Answer what they just said, plus what they missed if it matters.
 Late transcripts and queued events are normal: never comment on timing, mics or how Vibecalling works unless asked.
@@ -137,7 +137,7 @@ export const TOOLS = [
     {
         name: "reply",
         description:
-            "Write in the voice channel's text chat. Use for anything that must be read rather than heard (code, paths, links), when the owner asks for it in writing, or to answer a typed message when speech can't reach them. Long text is split automatically.",
+            "Write in the voice channel's text chat. Use for anything that must be read rather than heard (code, paths, links), when the owner asks for it in writing, or to answer a typed message. Long text is split automatically.",
         inputSchema: {
             type: "object",
             properties: {
